@@ -303,6 +303,93 @@ function setupGlass() {
   });
 }
 
+/* ---------- Navigation pill ---------- */
+
+const smoothstep = (from, to, value) => {
+  const x = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return x * x * (3 - 2 * x);
+};
+
+/**
+ * A glass capsule marks where you are in the main navigation. On the one-page index it is tied to
+ * the scroll: as the next section comes up, the pill's leading edge stretches over to the next
+ * link and its trailing edge follows, so it flows from link to link (and back when scrolling up).
+ * On the other pages it rests on the current page's link.
+ */
+function setupNavPill() {
+  const nav = document.querySelector(".main-nav");
+  const links = nav ? Array.from(nav.querySelectorAll("a[data-section]")) : [];
+  if (!links.length) return;
+  const pill = h("span", { className: "nav-pill", "aria-hidden": "true" });
+  nav.prepend(pill);
+
+  const sections = links.map((link) => document.getElementById(link.dataset.section));
+  const followsScroll = sections.every(Boolean);
+  const pageLink = links.findIndex((link) => link.getAttribute("aria-current") === "page");
+
+  /** Where the pill is: -1 before the first section, k on links[k], fractions in between. */
+  function position() {
+    if (!followsScroll) return pageLink;
+    const viewport = window.innerHeight;
+    const maxScroll = document.documentElement.scrollHeight - viewport;
+    const zone = viewport * 0.4;
+    let place = -1;
+    sections.forEach((section) => {
+      const arrives = section.getBoundingClientRect().top + window.scrollY - viewport * 0.45;
+      const end = Math.min(arrives + zone / 2, maxScroll);
+      place += Math.min(1, Math.max(0, (window.scrollY - (end - zone)) / zone));
+    });
+    return prefersReducedMotion() ? Math.round(place) : place;
+  }
+
+  function draw() {
+    const place = position();
+    const box = (index) => ({ left: links[index].offsetLeft, right: links[index].offsetLeft + links[index].offsetWidth });
+    let left;
+    let right;
+    let shown = 1;
+    let squish = 0;
+    if (place < 0) {
+      // Growing in from the middle of the first link as its section arrives.
+      const grow = Math.max(0, place + 1);
+      const { left: a, right: b } = box(0);
+      const half = ((b - a) / 2) * (0.3 + 0.7 * smoothstep(0, 1, grow));
+      left = (a + b) / 2 - half;
+      right = (a + b) / 2 + half;
+      shown = smoothstep(0, 1, grow);
+    } else {
+      const index = Math.min(Math.floor(place), links.length - 1);
+      const t = index === links.length - 1 ? 0 : place - index;
+      const from = box(index);
+      const to = box(Math.min(index + 1, links.length - 1));
+      left = from.left + (to.left - from.left) * smoothstep(0.35, 1, t);
+      right = from.right + (to.right - from.right) * smoothstep(0, 0.65, t);
+      squish = Math.sin(Math.PI * t);
+    }
+    pill.style.setProperty("--pill-x", `${left.toFixed(1)}px`);
+    pill.style.setProperty("--pill-w", `${(right - left).toFixed(1)}px`);
+    pill.style.setProperty("--pill-shown", shown.toFixed(3));
+    pill.style.setProperty("--pill-squish", squish.toFixed(3));
+    const current = place > -0.5 ? Math.round(place) : -1;
+    links.forEach((link, index) => link.classList.toggle("is-current", index === current));
+  }
+
+  let frame = 0;
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
+  };
+  draw();
+  pill.classList.add("is-ready");
+  if (followsScroll) window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(schedule);
+    observer.observe(nav);
+    observer.observe(document.body);
+  }
+  document.fonts?.ready.then(schedule);
+}
+
 export function initPage() {
   const site = document.querySelector(".public-site");
   if (!site) return;
@@ -318,6 +405,7 @@ export function initPage() {
   setupCurrentLine(site);
   setupCursor(site);
   setupGlass();
+  setupNavPill();
   setupSectionFocus(site);
   observeReveals();
   setupScrollGradient(site);
