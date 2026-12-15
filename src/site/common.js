@@ -239,6 +239,70 @@ function setupCursor(site) {
   document.fonts?.ready.then(schedule);
 }
 
+/* ---------- Liquid Glass controls ---------- */
+
+const GLASS_CONTROLS = ".preview-controls button, .round-link, .modal-close";
+
+/**
+ * A lens displacement map: neutral in the middle, bending light more and more toward the rim,
+ * the way a drop of glass does. Red = horizontal shift, green = vertical (128 = none).
+ */
+function lensMapUrl(size = 64) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(size, size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const u = ((x + 0.5) / size) * 2 - 1;
+      const v = ((y + 0.5) / size) * 2 - 1;
+      const distance = Math.min(1, Math.hypot(u, v));
+      const bend = distance < 0.5 ? 0 : ((distance - 0.5) / 0.5) ** 2;
+      const index = (y * size + x) * 4;
+      image.data[index] = 128 + 127 * (distance ? u / distance : 0) * bend;
+      image.data[index + 1] = 128 + 127 * (distance ? v / distance : 0) * bend;
+      image.data[index + 2] = 128;
+      image.data[index + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL();
+}
+
+/**
+ * Glass buttons: the material itself is CSS. Chromium can also refract the backdrop through an
+ * SVG filter (backdrop-filter: url()), which other engines do not render, so the lens is only
+ * added there. The specular highlight follows the pointer across a control.
+ */
+function setupGlass() {
+  const chromium = navigator.userAgentData?.brands?.some(({ brand }) => brand === "Chromium");
+  if (chromium && !document.getElementById("glass-lens")) {
+    document.body.append(markup(`
+      <svg class="glass-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <filter id="glass-lens" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox"
+          color-interpolation-filters="sRGB">
+          <feImage href="${lensMapUrl()}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="lens" />
+          <feDisplacementMap in="SourceGraphic" in2="lens" scale="0.3" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>`));
+    document.documentElement.classList.add("has-glass-lens");
+  }
+  document.addEventListener("pointermove", (event) => {
+    const control = event.target.closest?.(GLASS_CONTROLS);
+    if (!control) return;
+    const box = control.getBoundingClientRect();
+    control.style.setProperty("--glass-x", `${(((event.clientX - box.left) / box.width) * 100).toFixed(1)}%`);
+    control.style.setProperty("--glass-y", `${(((event.clientY - box.top) / box.height) * 100).toFixed(1)}%`);
+  }, { passive: true });
+  document.addEventListener("pointerout", (event) => {
+    const control = event.target.closest?.(GLASS_CONTROLS);
+    if (!control || control.contains(event.relatedTarget)) return;
+    control.style.removeProperty("--glass-x");
+    control.style.removeProperty("--glass-y");
+  });
+}
+
 export function initPage() {
   const site = document.querySelector(".public-site");
   if (!site) return;
@@ -253,6 +317,7 @@ export function initPage() {
 
   setupCurrentLine(site);
   setupCursor(site);
+  setupGlass();
   setupSectionFocus(site);
   observeReveals();
   setupScrollGradient(site);
