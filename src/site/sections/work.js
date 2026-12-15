@@ -195,14 +195,22 @@ function renderPreview() {
 
   const copy = h("div", { className: "work-preview-copy" },
     h("p", { className: "eyebrow" }, `${project.category} · ${project.year || "2025"}`),
-    h("h3", {}, project.title),
-    h("p", {}, project.description || project.client || "Selected creative work."),
+    h("h3", { title: project.title }, project.title),
+    h("p", { className: "work-preview-description" }, project.description || project.client || "Selected creative work."),
     link?.embedUrl && h("a", {
       className: "external-source-link",
       href: project.externalUrl,
       target: "_blank",
       rel: "noopener noreferrer",
     }, `Open original on ${link.provider} `, markup(ARROW_DIAGONAL_SVG)));
+  // An invisible copy at the largest size the text can take (2-line title, 2-line description,
+  // source link) shares the copy's grid cell, so the info area keeps one height for every
+  // project and the buttons and everything below never shift.
+  const sizer = h("div", { className: "work-preview-copy work-preview-sizer", "aria-hidden": "true" },
+    h("p", { className: "eyebrow" }, "\u00a0"),
+    h("h3", {}, "\u00a0", h("br"), "\u00a0"),
+    h("p", { className: "work-preview-description" }, "\u00a0", h("br"), "\u00a0"),
+    h("span", { className: "external-source-link" }, "\u00a0"));
 
   const controls = projects.length > 1 && h("div", { className: "preview-controls", "aria-label": "Preview navigation" },
     h("button", { type: "button", "aria-label": "Previous project", onClick: () => showProject(-1) }, markup(ARROW_SVG)),
@@ -212,7 +220,7 @@ function renderPreview() {
     h("div", { className: "work-preview-media" },
       mediaPreview(project),
       h("span", { className: "preview-number" }, `${pad(activeIndex + 1)} / ${pad(projects.length)}`)),
-    h("div", { className: "work-preview-info" }, copy, controls));
+    h("div", { className: "work-preview-info" }, h("div", { className: "work-preview-text" }, sizer, copy), controls));
 }
 
 function showProject(direction) {

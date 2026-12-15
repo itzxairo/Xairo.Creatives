@@ -378,7 +378,7 @@ button { color: inherit; }
 .work-preview-copy { min-width: 0; }
 .work-preview-copy .eyebrow { margin-bottom: 8px; font-size: 9px; }
 .work-preview-copy h3, .work-preview-empty h3 { margin: 0 0 8px; font: 600 clamp(25px, 3.5vw, 43px)/1.08 var(--display); letter-spacing: -.015em; overflow-wrap: anywhere; }
-.work-preview-copy > p:last-child, .work-preview-empty > p:last-child { margin: 0; max-width: 640px; color: #555550; font-size: 12px; line-height: 1.65; }
+.work-preview-description, .work-preview-empty > p:last-child { margin: 0; max-width: 640px; color: #555550; font-size: 12px; line-height: 1.65; }
 .external-source-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; color: #555550; font: 9px var(--mono); text-decoration: none; }
 .external-source-link:hover { color: var(--green-text); }
 .preview-controls { display: flex; flex: 0 0 auto; gap: 8px; }
@@ -942,7 +942,7 @@ button:not(.category-option):not(:disabled):active { animation: button-press .16
   .work-preview-empty { min-height: 0; padding: 24px; }
   .work-preview-info { align-items: flex-start; }
   .work-preview-copy h3 { font-size: 27px; }
-  .work-preview-copy > p:last-child { font-size: 11px; }
+  .work-preview-description { font-size: 11px; }
   .about-copy { padding-right: 0; }
   .about-stamp { width: 68px; height: 68px; top: 75px; right: 8vw; font-size: 10px; }
   .site-footer { font-size: 7px; }
@@ -992,4 +992,19 @@ button:not(.category-option):not(:disabled):active { animation: button-press .16
 }
 @media (max-width: 760px) {
   .charcoal-cursor { width: 150px; height: 96px; }
+}
+/* Project preview keeps one footprint whatever is selected: titles and descriptions stop at two
+   lines, an invisible sizer (work.js) reserves the tallest copy, and the arrows stay pinned just
+   under the video instead of riding the bottom of the text. */
+.work-preview-info { align-items: flex-start; }
+.work-preview-text { display: grid; flex: 1 1 auto; min-width: 0; }
+.work-preview-text > * { grid-area: 1 / 1; }
+.work-preview-sizer { visibility: hidden; pointer-events: none; }
+.work-preview-copy h3,
+.work-preview-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
