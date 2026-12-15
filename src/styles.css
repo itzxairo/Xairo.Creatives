@@ -98,7 +98,8 @@ button { color: inherit; }
   stroke: #11960f;
   stroke-width: 6px;
   stroke-linecap: round;
-  stroke-dasharray: 1000;
+  /* --current-length is the line's on-screen length, measured in src/site/common.js. */
+  stroke-dasharray: var(--current-length, 1000);
   stroke-dashoffset: 0;
   vector-effect: non-scaling-stroke;
 }
@@ -277,7 +278,7 @@ button { color: inherit; }
   }
 }
 @keyframes charcoal-current-draw {
-  from { stroke-dashoffset: 1000; }
+  from { stroke-dashoffset: var(--current-length, 1000); }
   to { stroke-dashoffset: 0; }
 }
 @keyframes charcoal-cursor-trail-draw {
@@ -928,7 +929,6 @@ button:not(.category-option):not(:disabled):active { animation: button-press .16
   .main-nav { gap: 14px; }
   .main-nav a { font-size: 9px; }
   .wordmark { font-size: 18px; }
-  .main-nav a:nth-child(2) { display: none; }
   .hero h1 { font-size: 17vw; }
   .hero h1 .hero-accent { font-size: clamp(4rem, 16vw, 6rem); }
   .about-highlight { font-size: clamp(3rem, 14vw, 5rem); }
@@ -958,4 +958,38 @@ button:not(.category-option):not(:disabled):active { animation: button-press .16
   .source-video-item { grid-template-columns: minmax(0, 1fr) auto; }
   .source-video-item .delete-button { grid-column: 2; grid-row: 1; justify-self: end; }
   .source-video-item .mini-action { grid-column: 1 / -1; }
+}
+
+/* ---- Multi-page site (GitHub Pages) ---- */
+/* Current page in the main navigation uses the same green as nav hover. */
+.main-nav a[aria-current="page"] { color: var(--green-text); }
+/* Standalone Projects/About pages close with the same footer, without the contact-section spacing. */
+.page-footer .site-footer { margin-top: 0; }
+/* Visible keyboard focus across the public pages. */
+.public-site a:focus-visible,
+.public-site button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+/* The background "current" line was drawn across the old ~3-screen one-pager. Keep that
+   scale on the shorter pages so its curves stay gentle (the art layer clips the overflow). */
+.charcoal-current { height: max(100%, 300vh); }
+/* Quiet the green line art (scroll line, cursor and its trail) into frosted texture: strokes are
+   gaussian-blurred first, then screened through soft halftone dots (CSS applies filter before
+   mask), at reduced opacity. */
+.charcoal-current,
+.charcoal-cursor {
+  opacity: .6;
+  filter: blur(3px);
+  -webkit-mask-image: radial-gradient(circle, #000 .5px, transparent 1.5px);
+  mask-image: radial-gradient(circle, #000 .5px, transparent 1.5px);
+  -webkit-mask-size: 3px 3px;
+  mask-size: 3px 3px;
+}
+/* The cursor is a small drawing: a lighter blur keeps its shape readable, and it sits above the
+   neighbouring background shapes so it is never hidden. */
+.charcoal-cursor {
+  z-index: 1;
+  opacity: .7;
+  filter: blur(1.5px);
+}
+@media (max-width: 760px) {
+  .charcoal-cursor { width: 150px; height: 96px; }
 }

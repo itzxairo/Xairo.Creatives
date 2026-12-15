@@ -1,15 +1,19 @@
 {
   "name": "xairo-portfolio",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-ffmpeg-core.js",
     "dev": "vite",
-    "prebuild": "node scripts/copy-ffmpeg-core.js",
+    "prestudio": "node scripts/copy-ffmpeg-core.js",
+    "studio": "vite --open /studio.html",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "media:push": "node scripts/media.mjs push",
+    "media:pull": "node scripts/media.mjs pull",
+    "import:supabase": "node scripts/import-from-supabase.mjs"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -17,7 +21,6 @@
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
     "@ffmpeg/ffmpeg": "^0.12.15",
-    "@supabase/supabase-js": "^2.119.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "vite": "^6.0.5"

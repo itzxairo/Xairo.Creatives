@@ -1,66 +1,46 @@
-import { defineConfig, loadEnv } from "vite";
-import { handleApiRequest } from "./server/api.js";
+import { rm } from "node:fs/promises";
+import { resolve } from "node:path";
+import { defineConfig } from "vite";
+import { htmlIncludesPlugin } from "./server/htmlIncludes.js";
+import { localStudioPlugin } from "./server/localStudio.js";
 
-function localApiPlugin() {
+const root = import.meta.dirname;
+
+// The video converter (public/ffmpeg, ~30 MB) is only used by the local Studio; keep it out of the site.
+function excludeStudioAssets() {
+  let outDir;
   return {
-    name: "xairo-local-api",
-    configureServer(server) {
-      server.middlewares.use(async (request, response, next) => {
-        if (!request.url?.startsWith("/api/")) {
-          next();
-          return;
-        }
-
-        try {
-          if (!["GET", "HEAD"].includes(request.method || "GET")) {
-            const body = await new Promise((resolve, reject) => {
-              const chunks = [];
-              let size = 0;
-              request.on("data", (chunk) => {
-                size += chunk.length;
-                if (size > 64 * 1024) {
-                  reject(Object.assign(new Error("API JSON request is too large."), { status: 413 }));
-                  return;
-                }
-                chunks.push(chunk);
-              });
-              request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-              request.on("error", reject);
-            });
-            request.body = body;
-          }
-
-          const apiResponse = {
-            setHeader: (...args) => response.setHeader(...args),
-            status(status) {
-              response.statusCode = status;
-              return this;
-            },
-            json(payload) {
-              response.end(JSON.stringify(payload));
-              return this;
-            },
-          };
-          await handleApiRequest(request, apiResponse);
-        } catch (error) {
-          response.statusCode = error.status || 500;
-          response.setHeader("Content-Type", "application/json; charset=utf-8");
-          response.end(JSON.stringify({ error: error.message || "The local API request failed." }));
-        }
-      });
+    name: "xairo-exclude-studio-assets",
+    apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      await rm(resolve(outDir, "ffmpeg"), { recursive: true, force: true });
     },
   };
 }
 
-export default defineConfig(({ mode }) => {
-  const environment = loadEnv(mode, process.cwd(), "");
-  for (const [name, value] of Object.entries(environment)) {
-    if (process.env[name] === undefined) process.env[name] = value;
-  }
-  return {
-    optimizeDeps: {
-      exclude: ["@ffmpeg/ffmpeg"],
+export default defineConfig({
+  // Relative URLs so the site works from https://<user>.github.io/<repo>/ or a custom domain.
+  base: "./",
+  plugins: [htmlIncludesPlugin(), localStudioPlugin(), excludeStudioAssets()],
+  optimizeDeps: {
+    exclude: ["@ffmpeg/ffmpeg"],
+  },
+  server: {
+    host: "localhost",
+  },
+  build: {
+    rollupOptions: {
+      // Public pages only (index.html is the one-page scroll; the rest are standalone pages).
+      // studio.html is served by the dev server and never deployed.
+      input: {
+        index: resolve(root, "index.html"),
+        work: resolve(root, "work.html"),
+        about: resolve(root, "about.html"),
+        contact: resolve(root, "contact.html"),
+      },
     },
-    plugins: [localApiPlugin()],
-  };
+  },
 });

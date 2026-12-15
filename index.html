@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- One overflow page: every section in a single scroll (the original XAIRO layout). Sections live in sections/. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -7,8 +8,14 @@
     <meta name="description" content="XAIRO — A portfolio for independent creative work." />
     <title>Xairo.Creatives</title>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+  <body data-page="home">
+    <main class="public-site">
+      <!-- @include sections/header.html -->
+      <!-- @include sections/hero.html -->
+      <!-- @include sections/work.html -->
+      <!-- @include sections/about.html -->
+      <!-- @include sections/contact.html -->
+    </main>
+    <script type="module" src="/src/site/index.js"></script>
   </body>
 </html>
