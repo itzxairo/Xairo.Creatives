@@ -163,18 +163,49 @@ function externalPreview(project) {
     h("span", { className: "external-project-cta" }, "OPEN PROJECT ", markup(ARROW_DIAGONAL_SVG)));
 }
 
+/**
+ * A blurred, halftoned glow behind the video, sampled from its own frames, so vertical (9:16) and
+ * square work shown whole inside the 16:9 stage is framed by its own colours instead of bars.
+ */
+function ambientFor(video) {
+  const canvas = h("canvas", { className: "work-preview-ambient", width: 24, height: 24, "aria-hidden": "true" });
+  const context = canvas.getContext("2d");
+  const draw = () => {
+    if (video.readyState >= 2) context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  };
+  const follow = () => {
+    draw();
+    if (video.paused || video.ended || !video.isConnected) return;
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(follow);
+    else requestAnimationFrame(follow);
+  };
+  // A frame can only be copied once it has been presented, which is later than "loadeddata".
+  const drawWhenShown = () => {
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(draw);
+    else requestAnimationFrame(draw);
+  };
+  video.addEventListener("loadeddata", drawWhenShown);
+  video.addEventListener("seeked", drawWhenShown);
+  video.addEventListener("play", follow);
+  return canvas;
+}
+
 function mediaPreview(project) {
   if (project.externalUrl) return externalPreview(project);
   if (project.fileType?.startsWith("video/")) {
-    return h("video", {
+    const video = h("video", {
       controls: true,
       playsinline: true,
       preload: "metadata",
       src: project.media,
       poster: project.poster || undefined,
     });
+    return [ambientFor(video), video];
   }
-  return h("img", { src: project.media, alt: project.title });
+  return [
+    h("img", { className: "work-preview-ambient", src: project.media, alt: "", "aria-hidden": "true" }),
+    h("img", { src: project.media, alt: project.title }),
+  ];
 }
 
 function renderPreview() {

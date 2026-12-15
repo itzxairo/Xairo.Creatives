@@ -1008,3 +1008,22 @@ button:not(.category-option):not(:disabled):active { animation: button-press .16
   line-clamp: 2;
   overflow: hidden;
 }
+/* Show every video and image whole (vertical 9:16 shortform included) inside the steady 16:9
+   stage. The free space is filled by .work-preview-ambient: the same picture, blurred and screened
+   through the halftone dots used by the background line art. */
+.work-preview-media video,
+.work-preview-media img { position: relative; object-fit: contain; }
+.work-preview-media .work-preview-ambient {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  opacity: .9;
+  filter: blur(16px) saturate(1.6) brightness(1.2);
+  -webkit-mask-image: radial-gradient(circle, #000 .9px, transparent 1.8px);
+  mask-image: radial-gradient(circle, #000 .9px, transparent 1.8px);
+  -webkit-mask-size: 4px 4px;
+  mask-size: 4px 4px;
+  pointer-events: none;
+}
