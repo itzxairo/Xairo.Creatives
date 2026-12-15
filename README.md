@@ -1,8 +1,8 @@
 # XAIRO portfolio
 
-Static portfolio site hosted on **GitHub Pages**. No Supabase and no Vercel: text content lives in
-this repo, media files live in a GitHub Release, and a GitHub Action builds and publishes the site
-on every push to `main`.
+Static portfolio site hosted on **Vercel**. No Supabase and no server code: text content lives in
+this repo, media files live in a GitHub Release, and Vercel builds and publishes the site on every
+push to `main`.
 
 ## Where things are
 
@@ -59,14 +59,12 @@ git push
 created the first time) and deletes release files nothing uses anymore. Media is never committed:
 `public/media/` is in `.gitignore`, so `git add -A` only picks up `content/portfolio.json`.
 
-The **Deploy to GitHub Pages** workflow then runs `media:pull` to download that media into the
-build and publishes the site in about a minute. If content points at a file that is not in the
-release, the deploy stops with a message instead of publishing broken players.
+Vercel then builds the push (settings in `vercel.json`): it runs the tests, runs `media:pull` to
+download that media from the release, builds `dist/` and publishes it. If a test fails or content
+points at a file that is not in the release, the build stops with a message and the live site
+stays as it was, instead of publishing broken players.
 
 On a new computer, run `npm run media:pull` after cloning to get the media back for the Studio.
-
-One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-The site is then at `https://<your-user>.github.io/<repo-name>/`.
 
 ## Other commands
 
@@ -80,8 +78,7 @@ The site is then at `https://<your-user>.github.io/<repo-name>/`.
 | `npm run media:pull` | Download the media the content uses into `public/media/` |
 | `npm run import:supabase` | One-time copy of the old Supabase projects, socials and media into this repo (needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`; the Supabase project must not be paused). Overwrites `content/portfolio.json`. |
 
-Both `media:push` and `media:pull` use the GitHub CLI (`gh auth login` once). Release files can be up
-to 2 GB each (the Studio caps them at 50 MB); keep the whole site under the 1 GB GitHub Pages limit.
-
-GitHub Pages on a **private** repository needs a paid GitHub plan (Pro, Team or Enterprise). On a free
-account, make the repository public.
+`media:push` uses the GitHub CLI (`gh auth login` once). `media:pull` uses it too when it is
+installed; without it (as on Vercel) it downloads the files straight from the release, which only
+works while the repository is **public**. Release files can be up to 2 GB each (the Studio caps
+them at 50 MB).

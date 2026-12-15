@@ -1,13 +1,17 @@
 // Keeps public/media/ in the GitHub Release "media" instead of git.
 //
 //   npm run media:push   upload new media the content uses; delete release files nothing uses
-//   npm run media:pull   download the media the content uses into public/media/ (the deploy does this)
+//   npm run media:pull   download the media the content uses into public/media/ (the Vercel build does this)
 //
-// Needs the GitHub CLI (`gh`), logged in locally; in GitHub Actions it uses GH_TOKEN.
+// Uses the GitHub CLI (`gh`), logged in locally. Where `gh` is not installed (the Vercel build),
+// media:pull downloads straight from the public release instead; push always needs `gh`.
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { assetNameFor, planPull, planPush, referencedMedia } from "./lib/mediaAssets.js";
 
@@ -30,11 +34,57 @@ async function gh(args, { allowFailure = false } = {}) {
   }
 }
 
-async function repoName() {
-  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
+async function hasGh() {
+  try {
+    await run("gh", ["--version"]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** owner/name of the repo holding the release: env (CI/Vercel), then `gh`, then package.json. */
+async function repoName({ useGh = true } = {}) {
+  const { MEDIA_REPO, GITHUB_REPOSITORY, VERCEL_GIT_REPO_OWNER, VERCEL_GIT_REPO_SLUG } = process.env;
+  if (MEDIA_REPO) return MEDIA_REPO;
+  if (GITHUB_REPOSITORY) return GITHUB_REPOSITORY;
+  if (VERCEL_GIT_REPO_OWNER && VERCEL_GIT_REPO_SLUG) return `${VERCEL_GIT_REPO_OWNER}/${VERCEL_GIT_REPO_SLUG}`;
   // Resolves renamed/transferred repos to their current owner/name.
-  const out = await gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
-  return out.trim();
+  if (useGh) return (await gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"])).trim();
+  const pkg = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
+  const match = /github(?:\.com[:/]|:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(pkg.repository?.url || pkg.repository || "");
+  if (match) return match[1];
+  throw new Error("Cannot tell which GitHub repo holds the media. Set MEDIA_REPO=owner/name.");
+}
+
+/**
+ * Downloads release files over plain HTTPS (public repos; GitHub redirects renamed repos), a few at
+ * a time. Each file is written to a temp name first, so a failed download never leaves half a video.
+ */
+async function pullOverHttp(repo, download) {
+  const missing = [];
+  const queue = [...download];
+  async function worker() {
+    for (let mediaPath = queue.shift(); mediaPath; mediaPath = queue.shift()) {
+      const url = `https://github.com/${repo}/releases/download/${encodeURIComponent(TAG)}/${encodeURIComponent(assetNameFor(mediaPath))}`;
+      const response = await fetch(url, { redirect: "follow" });
+      if (response.status === 404) {
+        missing.push(mediaPath);
+        continue;
+      }
+      if (!response.ok || !response.body) throw new Error(`Downloading ${mediaPath} failed: HTTP ${response.status} from ${url}`);
+      const destination = path.join(PUBLIC, mediaPath);
+      await mkdir(path.dirname(destination), { recursive: true });
+      const partial = `${destination}.part`;
+      await pipeline(Readable.fromWeb(response.body), createWriteStream(partial));
+      await rename(partial, destination);
+      console.log(`  ↓ ${mediaPath}`);
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+  if (missing.length) {
+    throw new Error(`These files are used by content/portfolio.json but are missing from the "${TAG}" release of ${repo} (or the repo is private). Run \`npm run media:push\`:\n  ${missing.join("\n  ")}`);
+  }
 }
 
 async function remoteAssets(repo) {
@@ -131,9 +181,17 @@ async function pull() {
     console.log("No media is used by content/portfolio.json.");
     return;
   }
+  const local = await localMedia();
+  if (!(await hasGh())) {
+    const repo = await repoName({ useGh: false });
+    const download = referenced.filter((mediaPath) => !local.has(mediaPath));
+    console.log(`Downloading ${download.length} media files from the "${TAG}" release of ${repo}…`);
+    await pullOverHttp(repo, download);
+    console.log(`Media ready: ${download.length} downloaded, ${referenced.length} files in use.`);
+    return;
+  }
   const repo = await repoName();
   const remote = await remoteAssets(repo);
-  const local = await localMedia();
   if (remote === null) {
     const absent = referenced.filter((mediaPath) => !local.has(mediaPath));
     if (absent.length) throw new Error(`The "${TAG}" release does not exist yet. Run \`npm run media:push\` on the computer that has the media.`);
